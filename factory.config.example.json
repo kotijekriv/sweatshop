@@ -1,0 +1,12 @@
+{
+  "root": "~/Documents",
+  "port": 4173,
+  "ignoreDirs": ["Zoom", "Downloads"],
+  "storageDirs": [],
+  "wingAliases": {},
+  "preferredTerminal": "terminal",
+  "preferredAIApp": "cursor",
+  "customTerminalApp": "",
+  "customAIApp": "",
+  "customAICli": ""
+}

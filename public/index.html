@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PROJECT FACTORY — Isometric Dev Campus</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Telemetry HUD -->
+      <header class="hud-top">
+        <div class="hud-brand">
+          <div class="brand-icon" aria-hidden="true">⚙</div>
+          <div>
+            <h1 class="brand-title">PROJECT FACTORY</h1>
+            <div class="brand-sub" id="rootPathLabel">Scanning projects folder…</div>
+          </div>
+        </div>
+
+        <div class="hud-stats" id="hudStats">
+          <div class="stat-pill">
+            <span class="stat-label">MACHINES</span>
+            <span class="stat-val" id="statTotal">—</span>
+          </div>
+          <div class="stat-pill stat-safe" data-quick-filter="safe-to-offload" title="Clean, pushed, idle — safe to remove from Mac">
+            <span class="stat-label">READY TO SHIP</span>
+            <span class="stat-val" id="statSafe">—</span>
+            <span class="stat-extra" id="statSafeSize"></span>
+          </div>
+          <div class="stat-pill stat-warn" data-quick-filter="at-risk" title="Uncommitted files, unpushed commits, or missing upstream">
+            <span class="stat-label">AT RISK</span>
+            <span class="stat-val" id="statRisk">—</span>
+          </div>
+          <div class="stat-pill stat-danger" data-quick-filter="danger" title="No remote backup or non-Git folder">
+            <span class="stat-label">LOCAL ONLY</span>
+            <span class="stat-val" id="statDanger">—</span>
+          </div>
+          <div class="stat-pill stat-health">
+            <span class="stat-label">SYNC HEALTH</span>
+            <span class="stat-val" id="statHealth">—%</span>
+          </div>
+          <div class="stat-pill stat-reclaimed" title="Total disk space reclaimed via Project Factory">
+            <span class="stat-label">RECLAIMED</span>
+            <span class="stat-val" id="statReclaimed">0 MB</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button class="btn btn-emerald" id="btnTriage" title="Step through safe-to-offload projects">
+            ▶ TRIAGE
+          </button>
+          <button class="btn btn-purple" id="btnAchievements" title="Factory badges & cleanup log">
+            ★ BADGES
+          </button>
+          <button class="btn btn-amber" id="btnPingAll" title="Run git fetch across remotes to check live Git sync">
+            📡 PING REMOTES
+          </button>
+          <button class="btn btn-slate" id="btnSettings" title="Configure folder root, preferred Terminal, AI app & copy setup prompt">
+            ⚙ SETUP
+          </button>
+          <button class="btn btn-slate" id="btnRescan" title="Re-scan projects folder right now">
+            ↻ RESCAN
+          </button>
+        </div>
+      </header>
+
+      <!-- Filter & Search Control Bar -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Search projects, remotes, stack… (/)"
+            autocomplete="off"
+          />
+          <button class="search-clear hidden" id="searchClear">✕</button>
+        </div>
+
+        <div class="filter-switches" id="filterSwitches">
+          <button class="chip active" data-filter="all">ALL</button>
+          <button class="chip chip-safe" data-filter="safe-to-offload">■ READY TO SHIP</button>
+          <button class="chip chip-run" data-filter="running">● ACTIVE</button>
+          <button class="chip chip-warn" data-filter="at-risk">▲ AT RISK</button>
+          <button class="chip chip-danger" data-filter="danger">🔒 LOCAL ONLY</button>
+          <button class="chip" data-filter="heavy">DISK &gt;200MB</button>
+          <button class="chip" data-filter="duplicates">DUPLICATES</button>
+        </div>
+
+        <button class="btn btn-sm btn-slate" id="btnToggleList" title="Toggle sortable table overlay">
+          ☰ LIST VIEW
+        </button>
+      </div>
+
+      <!-- Main Factory Floor Viewport -->
+      <main class="factory-stage">
+        <canvas id="factoryCanvas"></canvas>
+
+        <!-- Hover Tooltip -->
+        <div id="hoverTooltip" class="tooltip hidden"></div>
+
+        <!-- Loading Curtain -->
+        <div id="loadingOverlay" class="loading-overlay">
+          <div class="loading-box">
+            <div class="pixel-spinner"></div>
+            <div class="loading-title">SCANNING FACTORY FLOOR…</div>
+            <div class="loading-sub" id="loadingSub">Inspecting Git remotes, status & disk footprints</div>
+          </div>
+        </div>
+
+        <!-- Bottom-Left Minimap & Legend -->
+        <div class="minimap-panel">
+          <div class="minimap-header">
+            <span>FLOOR RADAR</span>
+            <button class="link-btn" id="btnToggleLegend">LEGEND</button>
+          </div>
+          <canvas id="minimapCanvas" width="184" height="116"></canvas>
+          <div id="legendBox" class="legend-box hidden">
+            <div><span class="dot dot-run"></span> Active + Backed Up (Bot &amp; Steam)</div>
+            <div><span class="dot dot-safe"></span> Ready to Ship (Green Crate — Safe to Trash)</div>
+            <div><span class="dot dot-warn"></span> At Risk (Siren — Dirty / Unpushed)</div>
+            <div><span class="dot dot-danger"></span> Local Only (Padlock — No Remote / Non-Git)</div>
+          </div>
+        </div>
+
+        <!-- Dynamic Wing Jumper & Zoom -->
+        <div class="nav-dock">
+          <button class="nav-pill" data-wing="__fit__">FIT ALL</button>
+          <div id="wingNavButtons" class="wing-nav-group"></div>
+          <div class="nav-sep"></div>
+          <button class="nav-pill" id="btnZoomOut" title="Zoom Out">−</button>
+          <button class="nav-pill" id="btnZoomIn" title="Zoom In">+</button>
+        </div>
+
+        <!-- Sortable List Drawer Overlay -->
+        <section id="listOverlay" class="list-overlay hidden">
+          <div class="list-header">
+            <div>
+              <h2>FACTORY INVENTORY TABLE</h2>
+              <span id="listCountLabel" class="muted"></span>
+            </div>
+            <div class="list-controls">
+              <label class="sort-label">
+                SORT:
+                <select id="listSortSelect">
+                  <option value="disk-desc">Disk Size (Largest)</option>
+                  <option value="cache-desc">Reclaimable Caches</option>
+                  <option value="age-desc">Oldest Activity</option>
+                  <option value="age-asc">Most Recent</option>
+                  <option value="name-asc">Name (A-Z)</option>
+                  <option value="state">Factory State</option>
+                </select>
+              </label>
+              <button class="btn btn-sm btn-slate" id="btnCloseList">✕ CLOSE</button>
+            </div>
+          </div>
+          <div class="list-table-wrap">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th>PROJECT</th>
+                  <th>WING</th>
+                  <th>STATE</th>
+                  <th>REMOTE / HOSTING</th>
+                  <th>GIT</th>
+                  <th>LAST ACTIVE</th>
+                  <th>DISK / CACHE</th>
+                </tr>
+              </thead>
+              <tbody id="listTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Right-Side Machine Inspector Drawer -->
+        <aside id="inspector" class="inspector hidden">
+          <div class="inspector-inner" id="inspectorContent"></div>
+        </aside>
+      </main>
+    </div>
+
+    <!-- Triage Conveyor Modal -->
+    <div id="triageModal" class="modal-backdrop hidden">
+      <div class="modal-card triage-card">
+        <div class="modal-header">
+          <div>
+            <h2>📦 OFFLOAD TRIAGE CONVEYOR</h2>
+            <p class="muted">Only clean, pushed, idle projects enter this belt — 100% backed up on remote.</p>
+          </div>
+          <button class="btn btn-sm btn-slate" id="btnCloseTriage">✕ CLOSE</button>
+        </div>
+        <div id="triageBody" class="triage-body"></div>
+      </div>
+    </div>
+
+    <!-- Achievements & History Modal -->
+    <div id="badgesModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>★ FACTORY BADGES &amp; SHIFT LOG</h2>
+            <p class="muted">Track your cleanup progress and reclaimed macOS storage.</p>
+          </div>
+          <button class="btn btn-sm btn-slate" id="btnCloseBadges">✕ CLOSE</button>
+        </div>
+        <div id="badgesBody" class="badges-body"></div>
+      </div>
+    </div>
+
+    <!-- Factory Settings & AI Setup Modal -->
+    <div id="settingsModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>⚙ FACTORY SETUP &amp; AI LAUNCHER</h2>
+            <p class="muted">Saved locally in factory.config.json (gitignored — safe per computer).</p>
+          </div>
+          <button class="btn btn-sm btn-slate" id="btnCloseSettings">✕ CLOSE</button>
+        </div>
+        <div id="settingsBody" class="badges-body"></div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastStack" class="toast-stack"></div>
+
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>
